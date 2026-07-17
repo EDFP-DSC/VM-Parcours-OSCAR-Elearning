@@ -230,6 +230,10 @@ textarea.f-inp{resize:vertical;min-height:58px}.f-num{width:96px}
     <button class="btn btn-ghost-w" id="btnRestart">↺ Recommencer</button>
     <button class="btn btn-gold" id="btnReMap">🗺 Revoir les étapes</button>
   </div>
+  <div style="width:100%;max-width:300px;margin:14px auto 0;border-top:1px solid rgba(255,255,255,.12);padding-top:14px">
+    <div style="font-size:10px;color:rgba(255,255,255,.3);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:10px">Télécharger mon récapitulatif</div>
+    <button class="btn" id="btnDlPdf" style="background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.18);width:100%;justify-content:center;font-size:13px">📄 Récapitulatif — Parcours OSCAR</button>
+  </div>
   <div class="r-sub" style="margin-top:16px">EXTIME DUTY FREE PARIS · PARCOURS OSCAR</div>
 </div>
 
@@ -1027,6 +1031,127 @@ document.getElementById('btnReset').onclick=function(){
     var el=document.getElementById('admSaved');el.classList.add('show');
     setTimeout(function(){el.classList.remove('show');},2500);
   }
+};
+
+
+
+function getDateFr(){
+  var d=new Date();
+  var m=['janvier','fevrier','mars','avril','mai','juin','juillet','aout','septembre','octobre','novembre','decembre'];
+  return d.getDate()+' '+m[d.getMonth()]+' '+d.getFullYear();
+}
+
+function buildRecapHTML(){
+  var quizAnswers=window._quizAnswers||[];
+  var total=D.quiz.length;
+  var correct=quizAnswers.filter(function(a,i){return a===D.quiz[i].c;}).length;
+  var pct=Math.round(correct/total*100);
+  var level,levelColor,levelMsg;
+  if(pct>=90){level='Excellent';levelColor='#2D9E6B';levelMsg='Vous maîtrisez parfaitement les réflexes OSCAR. Vous êtes prêt(e) pour le terrain !';}
+  else if(pct>=70){level='Bien engagé(e)';levelColor='#C9A84C';levelMsg='Vous avez bien intégré les fondamentaux. Quelques réflexes sont encore à consolider — vous y êtes presque !';}
+  else if(pct>=50){level='En bonne voie';levelColor='#E8943A';levelMsg='Les bases sont là ! Relisez les étapes où vous avez hésité — la pratique terrain fera le reste.';}
+  else{level='À approfondir';levelColor='#C0392B';levelMsg='Pas d\'inquiétude — la formation est là pour ça. Reprenez les modules OSCAR avant de vous lancer !';}
+
+  // Per-step data
+  var stepMap={O:[],S:[],C:[],A:[],R:[]};
+  var stepNames={O:'Ouvrir',S:'Sourire',C:'Considérer',A:'Accompagner',R:'Remercier'};
+  var stepColors={O:'#004650',S:'#006860',C:'#1E6B45',A:'#1A4A6E',R:'#52277A'};
+  D.quiz.forEach(function(q,i){
+    var ans=quizAnswers[i];
+    if(ans!==undefined&&stepMap[q.step]){
+      stepMap[q.step].push({correct:ans===q.c,q:q.q,opts:q.opts,chosen:ans,correct_idx:q.c,fb:q.fb});
+    }
+  });
+
+  var stepsHtml='';
+  Object.keys(stepMap).forEach(function(step){
+    var items=stepMap[step];
+    if(!items||items.length===0) return;
+    var ok=items.filter(function(x){return x.correct;}).length;
+    var tot=items.length;
+    var pctStep=Math.round(ok/tot*100);
+    var col=pctStep>=80?'#2D9E6B':pctStep>=50?'#C9A84C':'#C0392B';
+    var barW=pctStep+'%';
+
+    stepsHtml+='<div style="background:#f8f5ef;border:1px solid #e8e0d0;border-radius:10px;padding:14px 16px;margin-bottom:12px">';
+    // Step header
+    stepsHtml+='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">';
+    stepsHtml+='<div style="display:flex;align-items:center;gap:10px">';
+    stepsHtml+='<div style="width:36px;height:36px;border-radius:50%;background:'+stepColors[step]+';display:flex;align-items:center;justify-content:center;font-family:Georgia,serif;font-size:17px;color:#C9A84C;font-weight:600">'+step+'</div>';
+    stepsHtml+='<div><div style="font-size:15px;font-weight:700;color:#1A1A1A">'+stepNames[step]+'</div>';
+    stepsHtml+='<div style="font-size:11px;color:#888">'+ok+'/'+tot+' question'+(tot>1?'s':'')+' correcte'+(ok>1?'s':'')+'</div></div></div>';
+    stepsHtml+='<div style="font-size:22px;font-weight:700;color:'+col+'">'+pctStep+'%</div></div>';
+    // Bar
+    stepsHtml+='<div style="background:#e8e0d0;border-radius:4px;height:5px;margin-bottom:12px">';
+    stepsHtml+='<div style="background:'+col+';height:100%;width:'+barW+';border-radius:4px"></div></div>';
+    // Questions
+    items.forEach(function(item){
+      var icon=item.correct?'✓':'✗';
+      var iconCol=item.correct?'#2D9E6B':'#C0392B';
+      stepsHtml+='<div style="border-top:1px solid #e8e0d0;padding-top:10px;margin-top:10px">';
+      stepsHtml+='<div style="display:flex;align-items:flex-start;gap:7px;margin-bottom:5px">';
+      stepsHtml+='<span style="color:'+iconCol+';font-weight:700;flex-shrink:0;font-size:14px">'+icon+'</span>';
+      stepsHtml+='<div style="font-size:13px;font-weight:500;color:#1A1A1A;line-height:1.4">'+item.q+'</div></div>';
+      if(!item.correct){
+        stepsHtml+='<div style="margin-left:21px;margin-bottom:4px;font-size:12px"><span style="color:#C0392B;font-weight:500">Votre réponse : </span><span style="color:#4A4A4A">'+item.opts[item.chosen]+'</span></div>';
+        stepsHtml+='<div style="margin-left:21px;margin-bottom:5px;font-size:12px"><span style="color:#2D9E6B;font-weight:500">Bonne réponse : </span><span style="color:#4A4A4A">'+item.opts[item.correct_idx]+'</span></div>';
+      }
+      stepsHtml+='<div style="margin-left:21px;font-size:11px;color:#8A6F2E;font-style:italic;line-height:1.5">'+item.fb+'</div>';
+      stepsHtml+='</div>';
+    });
+    stepsHtml+='</div>';
+  });
+
+  var html='<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8">';
+  html+='<title>Récapitulatif OSCAR — Extime</title>';
+  html+='<style>body{margin:0;font-family:"Helvetica Neue",Arial,sans-serif;background:#F5F2EC;color:#1A1A1A}';
+  html+='@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact;background:#F5F2EC}}</style>';
+  html+='</head><body>';
+  html+='<div style="max-width:620px;margin:0 auto;padding:28px 20px">';
+
+  // Header
+  html+='<div style="background:linear-gradient(135deg,#003040,#004650);border-radius:12px;padding:22px 24px;margin-bottom:20px;display:flex;justify-content:space-between;align-items:center">';
+  html+='<div>';
+  html+='<div style="font-size:10px;letter-spacing:3px;color:rgba(201,168,76,.6);text-transform:uppercase;margin-bottom:5px">Extime Duty Free Paris</div>';
+  html+='<div style="font-family:Georgia,serif;font-size:26px;color:#fff">Parcours <span style="color:#C9A84C">OSCAR</span></div>';
+  html+='<div style="font-size:12px;color:rgba(255,255,255,.5);margin-top:3px">Récapitulatif · '+getDateFr()+'</div>';
+  html+='</div>';
+  html+='<div style="text-align:center">';
+  html+='<div style="width:72px;height:72px;border-radius:50%;border:2px solid #C9A84C;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(201,168,76,.08);margin:0 auto">';
+  html+='<div style="font-family:Georgia,serif;font-size:20px;font-weight:700;color:#C9A84C;line-height:1">'+correct+'/'+total+'</div>';
+  html+='<div style="font-size:9px;color:rgba(201,168,76,.5);margin-top:2px">questions</div></div>';
+  html+='<div style="font-size:11px;color:'+levelColor+';margin-top:5px;font-weight:700">'+level+'</div>';
+  html+='</div></div>';
+
+  // Level message
+  html+='<div style="background:#fff;border-left:4px solid '+levelColor+';border-radius:0 8px 8px 0;padding:12px 16px;margin-bottom:20px;font-size:13px;color:#4A4A4A;line-height:1.6">';
+  html+=levelMsg;
+  html+='</div>';
+
+  // Per-step breakdown
+  html+='<div style="font-size:10px;letter-spacing:2px;color:#8A6F2E;text-transform:uppercase;font-weight:600;margin-bottom:12px">Détail par étape OSCAR</div>';
+  html+=stepsHtml;
+
+  // Footer
+  html+='<div style="text-align:center;font-size:10px;color:#888;letter-spacing:1.5px;text-transform:uppercase;border-top:1px solid #e8e0d0;padding-top:12px;margin-top:8px">';
+  html+='Extime Duty Free Paris · Formation OSCAR · '+getDateFr();
+  html+='</div>';
+  html+='</div></body></html>';
+  return html;
+}
+
+function downloadFile(html, filename){
+  var blob=new Blob([html],{type:'text/html;charset=utf-8'});
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement('a');
+  a.href=url;
+  a.download=filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function(){document.body.removeChild(a);URL.revokeObjectURL(url);},300);
+}
+document.getElementById('btnDlPdf').onclick=function(){
+  downloadFile(buildRecapHTML(),'Recap_OSCAR_Extime.html');
 };
 
 
